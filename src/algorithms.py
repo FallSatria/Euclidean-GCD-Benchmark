@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+from typing import Any
+
+
+def _validate_pair(a: int, b: int) -> tuple[int, int]:
+    if isinstance(a, bool) or isinstance(b, bool) or not isinstance(a, int) or not isinstance(b, int):
+        raise TypeError("Input a dan b harus berupa bilangan bulat (int).")
+
+    a_abs = abs(a)
+    b_abs = abs(b)
+
+    if a_abs == 0 and b_abs == 0:
+        raise ValueError("Kedua bilangan tidak boleh bernilai 0 secara bersamaan (gcd(0, 0) tidak terdefinisi).")
+
+    return a_abs, b_abs
+
+
+def gcd_iterative(a: int, b: int) -> tuple[int, int]:
+    a_val, b_val = _validate_pair(a, b)
+    steps = 0
+    while b_val != 0:
+        a_val, b_val = b_val, a_val % b_val
+        steps += 1
+    return a_val, steps
+
+
+def _gcd_recursive_core(a: int, b: int, steps: int) -> tuple[int, int]:
+    if b == 0:
+        return a, steps
+    return _gcd_recursive_core(b, a % b, steps + 1)
+
+
+def gcd_recursive(a: int, b: int) -> tuple[int, int]:
+    a_val, b_val = _validate_pair(a, b)
+    return _gcd_recursive_core(a_val, b_val, 0)
+
+
+def simplify_ratio(a: int, b: int, method: str = "iterative") -> dict[str, Any]:
+    method_norm = method.strip().lower()
+    if method_norm == "iterative":
+        gcd_value, steps = gcd_iterative(a, b)
+    elif method_norm == "recursive":
+        gcd_value, steps = gcd_recursive(a, b)
+    else:
+        raise ValueError(f"Metode tidak dikenal: '{method}'. Gunakan 'iterative' atau 'recursive'.")
+
+    a_abs = abs(a)
+    b_abs = abs(b)
+    simplified_a = a_abs // gcd_value
+    simplified_b = b_abs // gcd_value
+
+    return {
+        "a": a_abs,
+        "b": b_abs,
+        "gcd": gcd_value,
+        "simplified_a": simplified_a,
+        "simplified_b": simplified_b,
+        "initial_ratio": f"{a_abs}:{b_abs}",
+        "simplified_ratio": f"{simplified_a}:{simplified_b}",
+        "steps": steps,
+        "method": method_norm,
+    }
