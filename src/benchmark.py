@@ -6,7 +6,7 @@ from typing import Any
 import pandas as pd
 
 from src.algorithms import gcd_iterative, gcd_recursive, simplify_ratio
-from src.data_loader import SCENARIO_LABELS, RoutePair, generate_test_pairs
+from src.data_loader import SCENARIO_LABELS, generate_test_pairs
 
 
 def _time_algorithm_over_pairs(
@@ -16,20 +16,19 @@ def _time_algorithm_over_pairs(
 ) -> tuple[float, float]:
     fn = gcd_iterative if method == "iterative" else gcd_recursive
     total_ns = 0
-    last_total_steps = 0
+    total_steps = 0
 
     for _ in range(repetitions):
+        steps_run = 0
         start_ns = time.perf_counter_ns()
-        total_steps = 0
         for a, b in pairs:
             _, steps = fn(a, b)
-            total_steps += steps
-        elapsed_ns = time.perf_counter_ns() - start_ns
-        total_ns += elapsed_ns
-        last_total_steps = total_steps
+            steps_run += steps
+        total_ns += time.perf_counter_ns() - start_ns
+        total_steps = steps_run
 
     avg_ns = total_ns / repetitions
-    avg_steps = last_total_steps / len(pairs) if pairs else 0.0
+    avg_steps = total_steps / len(pairs) if pairs else 0.0
     return avg_ns, avg_steps
 
 
@@ -38,14 +37,15 @@ def _format_speedup(iter_ns: float | None, rec_ns: float | None) -> tuple[float 
         return None, "-"
 
     diff_ns = rec_ns - iter_ns
-    if iter_ns > 0 and rec_ns > 0:
-        if iter_ns < rec_ns:
-            ratio = rec_ns / iter_ns
-            return diff_ns, f"Iteratif {ratio:.2f}x lebih cepat"
-        if rec_ns < iter_ns:
-            ratio = iter_ns / rec_ns
-            return diff_ns, f"Rekursif {ratio:.2f}x lebih cepat"
-    return diff_ns, "Setara (1.00x)"
+    if iter_ns <= 0 or rec_ns <= 0 or iter_ns == rec_ns:
+        return diff_ns, "Setara (1.00x)"
+    if iter_ns < rec_ns:
+        return diff_ns, f"Iteratif {rec_ns / iter_ns:.2f}x lebih cepat"
+    return diff_ns, f"Rekursif {iter_ns / rec_ns:.2f}x lebih cepat"
+
+
+def _ns_to_unit(value_ns: float | None, divisor: float) -> float | None:
+    return None if value_ns is None else value_ns / divisor
 
 
 def run_single_benchmark(
@@ -63,26 +63,26 @@ def run_single_benchmark(
     if mode_norm not in {"iterative", "recursive", "both"}:
         raise ValueError("Mode harus salah satu dari: 'iterative', 'recursive', 'both'.")
 
-    # Siapkan pasangan data di luar pengukuran waktu
-    route_pairs: list[RoutePair] = generate_test_pairs(scenario=scenario, n=n, df=df)
-    numeric_pairs: list[tuple[int, int]] = [(rp.a, rp.b) for rp in route_pairs]
+    # Pembentukan pasangan diselesaikan sebelum timer dimulai
+    route_pairs = generate_test_pairs(scenario=scenario, n=n, df=df)
+    numeric_pairs = [(rp.a, rp.b) for rp in route_pairs]
 
     iter_ns: float | None = None
     rec_ns: float | None = None
-    avg_steps: float = 0.0
+    avg_steps = 0.0
 
     if mode_norm in {"iterative", "both"}:
         iter_ns, avg_steps = _time_algorithm_over_pairs(numeric_pairs, "iterative", repetitions)
 
     if mode_norm in {"recursive", "both"}:
         rec_ns, rec_steps = _time_algorithm_over_pairs(numeric_pairs, "recursive", repetitions)
-        avg_steps = rec_steps if iter_ns is None else avg_steps
+        if iter_ns is None:
+            avg_steps = rec_steps
 
     diff_ns, speedup_label = _format_speedup(iter_ns, rec_ns)
 
-    # Ambil sampel penyederhanaan rasio untuk ditampilkan di tabel detail
     sample_method = "recursive" if mode_norm == "recursive" else "iterative"
-    samples: list[dict[str, Any]] = []
+    samples = []
     for rp in route_pairs[:sample_limit]:
         res = simplify_ratio(rp.a, rp.b, method=sample_method)
         samples.append(
@@ -107,12 +107,12 @@ def run_single_benchmark(
         "repetitions": repetitions,
         "iterative_ns": iter_ns,
         "recursive_ns": rec_ns,
-        "iterative_us": iter_ns / 1_000.0 if iter_ns is not None else None,
-        "recursive_us": rec_ns / 1_000.0 if rec_ns is not None else None,
-        "iterative_ms": iter_ns / 1_000_000.0 if iter_ns is not None else None,
-        "recursive_ms": rec_ns / 1_000_000.0 if rec_ns is not None else None,
-        "diff_us": diff_ns / 1_000.0 if diff_ns is not None else None,
-        "diff_ms": diff_ns / 1_000_000.0 if diff_ns is not None else None,
+        "iterative_us": _ns_to_unit(iter_ns, 1_000.0),
+        "recursive_us": _ns_to_unit(rec_ns, 1_000.0),
+        "iterative_ms": _ns_to_unit(iter_ns, 1_000_000.0),
+        "recursive_ms": _ns_to_unit(rec_ns, 1_000_000.0),
+        "diff_us": _ns_to_unit(diff_ns, 1_000.0),
+        "diff_ms": _ns_to_unit(diff_ns, 1_000_000.0),
         "speedup_label": speedup_label,
         "avg_steps": avg_steps,
         "samples": samples,
@@ -155,14 +155,8 @@ def run_all_scenarios_benchmark(
     repetitions: int = 5,
     df: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    frames: list[pd.DataFrame] = []
-    for scenario in ("best", "average", "worst"):
-        frame = run_multi_size_benchmark(
-            input_sizes=input_sizes,
-            scenario=scenario,
-            mode=mode,
-            repetitions=repetitions,
-            df=df,
-        )
-        frames.append(frame)
+    frames = [
+        run_multi_size_benchmark(input_sizes, scenario, mode=mode, repetitions=repetitions, df=df)
+        for scenario in ("best", "average", "worst")
+    ]
     return pd.concat(frames, ignore_index=True)

@@ -4,16 +4,12 @@ from typing import Any
 
 
 def _validate_pair(a: int, b: int) -> tuple[int, int]:
+    # bool adalah subclass int di Python, jadi harus ditolak eksplisit
     if isinstance(a, bool) or isinstance(b, bool) or not isinstance(a, int) or not isinstance(b, int):
         raise TypeError("Input a dan b harus berupa bilangan bulat (int).")
-
-    a_abs = abs(a)
-    b_abs = abs(b)
-
-    if a_abs == 0 and b_abs == 0:
+    if a == 0 and b == 0:
         raise ValueError("Kedua bilangan tidak boleh bernilai 0 secara bersamaan (gcd(0, 0) tidak terdefinisi).")
-
-    return a_abs, b_abs
+    return abs(a), abs(b)
 
 
 def gcd_iterative(a: int, b: int) -> tuple[int, int]:
@@ -36,17 +32,20 @@ def gcd_recursive(a: int, b: int) -> tuple[int, int]:
     return _gcd_recursive_core(a_val, b_val, 0)
 
 
+_METHODS = {
+    "iterative": gcd_iterative,
+    "recursive": gcd_recursive,
+}
+
+
 def simplify_ratio(a: int, b: int, method: str = "iterative") -> dict[str, Any]:
     method_norm = method.strip().lower()
-    if method_norm == "iterative":
-        gcd_value, steps = gcd_iterative(a, b)
-    elif method_norm == "recursive":
-        gcd_value, steps = gcd_recursive(a, b)
-    else:
+    fn = _METHODS.get(method_norm)
+    if fn is None:
         raise ValueError(f"Metode tidak dikenal: '{method}'. Gunakan 'iterative' atau 'recursive'.")
 
-    a_abs = abs(a)
-    b_abs = abs(b)
+    gcd_value, steps = fn(a, b)
+    a_abs, b_abs = abs(a), abs(b)
     simplified_a = a_abs // gcd_value
     simplified_b = b_abs // gcd_value
 

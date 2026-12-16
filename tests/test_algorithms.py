@@ -1,5 +1,3 @@
-"""Unit tests for Euclidean algorithms, dataset loader, and benchmark runner."""
-
 from __future__ import annotations
 
 import math
@@ -23,8 +21,6 @@ from src.data_loader import (
 
 
 class TestEuclideanAlgorithms:
-    """Validate correctness and step consistency against `math.gcd`."""
-
     @pytest.mark.parametrize(
         "a, b",
         [
@@ -37,8 +33,8 @@ class TestEuclideanAlgorithms:
             (270, 192),
             (1071, 462),
             (987654321, 123456789),
-            (144, 89),  # Fibonacci pair
-            (10946, 6765),  # Fibonacci pair
+            (144, 89),
+            (10946, 6765),
         ],
     )
     def test_gcd_matches_math_gcd_and_step_counts_equal(self, a: int, b: int) -> None:
@@ -101,8 +97,6 @@ class TestEuclideanAlgorithms:
 
 
 class TestScenariosAndDataLoader:
-    """Validate dataset loading, cleaning, fallback, and scenario generators."""
-
     def test_best_case_always_one_step(self) -> None:
         pairs = generate_test_pairs("best", n=200)
         assert len(pairs) == 200
@@ -120,7 +114,7 @@ class TestScenariosAndDataLoader:
             g_rec, steps_rec = gcd_recursive(rp.a, rp.b)
             assert g_iter == g_rec == math.gcd(rp.a, rp.b) == 1
             assert steps_iter == steps_rec
-            assert steps_iter >= 33  # F_35, F_34 takes 33 steps
+            assert steps_iter >= 33  # F_35 dan F_34 butuh 33 langkah modulo
 
     def test_average_case_on_real_dataset(self) -> None:
         bundle = load_dataset(DEFAULT_DATA_PATH)
@@ -167,8 +161,6 @@ class TestScenariosAndDataLoader:
 
 
 class TestBenchmarkRunner:
-    """Validate timing precision, isolation, and multi-size / multi-scenario outputs."""
-
     def test_single_benchmark_positive_timing_at_n_100(self) -> None:
         result = run_single_benchmark(n=100, scenario="worst", mode="both", repetitions=3)
         assert result["iterative_ns"] is not None and result["iterative_ns"] > 0
